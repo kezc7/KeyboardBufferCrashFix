@@ -1,4 +1,5 @@
-# Builds KeyboardBufferCrashFix in release, runs fetchtest, and packages it for Mod Organizer 2:
+# Builds KeyboardBufferCrashFix in release through neutral paths (tools\neutral-paths.ps1), runs fetchtest,
+# packages it for Mod Organizer 2 and checks that the DLL and PDB hold no local paths (pdbpaths.py):
 #   dist\KeyboardBufferCrashFix-<version>.zip   (SKSE\Plugins\KeyboardBufferCrashFix.dll, .pdb, readme, licence)
 # Run from PowerShell 7:  tools\package.ps1
 $ErrorActionPreference = 'Stop'
@@ -10,17 +11,35 @@ $version = (Select-String -Path (Join-Path $root 'xmake.lua') -Pattern "^local r
 if (-not $version) { throw 'no release_version in xmake.lua' }
 if (-not (Test-Path (Join-Path $root 'lib\commonlibsse-ng\xmake.lua'))) { throw 'lib\commonlibsse-ng is missing (see README: Building)' }
 
-# Always the AE-only release build, whatever the tree was last configured for.
-xmake f -y -p windows -a x64 -m release --vs=2022 --skyrim_se=n --skyrim_ae=y --skyrim_vr=n
-if ($LASTEXITCODE -ne 0) { throw 'configure failed' }
+# A release always starts from an empty build\ and .xmake\: MSVC merges type records from earlier builds, with their
+# local paths, into the shared compile PDB, and /pathmap only rewrites the paths it sees in this run.
+foreach ($dir in @((Join-Path $root 'build'), (Join-Path $root '.xmake'))) {
+    if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
+}
+$lockPath = Join-Path $root 'xmake-requires.lock'
+$lockBefore = [IO.File]::ReadAllText($lockPath).Replace("`r`n", "`n")
 
+. (Join-Path $PSScriptRoot 'neutral-paths.ps1')
+$neutral = Enter-NeutralPaths $root $env:XMAKE_GLOBALDIR
 $started = Get-Date
-xmake build -y fetchtest
-if ($LASTEXITCODE -ne 0) { throw 'fetchtest build failed' }
-xmake run fetchtest
-if ($LASTEXITCODE -ne 0) { throw 'fetchtest failed' }
-xmake build -y KeyboardBufferCrashFix
-if ($LASTEXITCODE -ne 0) { throw 'build failed' }
+try {
+    Push-Location -LiteralPath $neutral.Root
+    # Always the AE-only release build, whatever the tree was last configured for.
+    xmake f -c -P $neutral.Root -y -p windows -a x64 -m release --vs=2022 --skyrim_se=n --skyrim_ae=y --skyrim_vr=n
+    if ($LASTEXITCODE -ne 0) { throw 'configure failed' }
+    xmake build -P $neutral.Root -y fetchtest
+    if ($LASTEXITCODE -ne 0) { throw 'fetchtest build failed' }
+    xmake run -P $neutral.Root fetchtest
+    if ($LASTEXITCODE -ne 0) { throw 'fetchtest failed' }
+    xmake build -r -P $neutral.Root -y KeyboardBufferCrashFix
+    if ($LASTEXITCODE -ne 0) { throw 'build failed' }
+} finally {
+    Pop-Location
+    Exit-NeutralPaths $neutral
+}
+if ([IO.File]::ReadAllText($lockPath).Replace("`r`n", "`n") -ne $lockBefore) {
+    throw 'the build changed xmake-requires.lock (a package recipe re-pin): commit it on purpose with its reason, or restore it'
+}
 
 $out = Join-Path $root 'build\windows\x64\release'
 $dll = Get-Item (Join-Path $out 'KeyboardBufferCrashFix.dll')
@@ -45,6 +64,11 @@ $zip = Join-Path $root "dist\$name.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }
 & "$env:SystemRoot\System32\tar.exe" -a -cf $zip -C $stage SKSE
 if ($LASTEXITCODE -ne 0) { throw 'zip failed' }
+
+# No local paths in the DLL or the PDB: release zips keep the PDB, with neutral paths only.
+$pdbpaths = Join-Path (Split-Path -Parent $root) 'DovahSuite PO\tools\po\pdbpaths.py'
+& python -I $pdbpaths $zip
+if ($LASTEXITCODE -ne 0) { throw "local paths in the DLL or PDB: see the list above; $zip is not a release" }
 
 $hash = (Get-FileHash -Algorithm SHA256 $dll.FullName).Hash
 Write-Host "Packaged: $zip"

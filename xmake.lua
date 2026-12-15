@@ -1,7 +1,7 @@
 set_xmakever('3.0.1')
 
 set_project('KeyboardBufferCrashFix')
-local release_version = '1.1.0'
+local release_version = '1.1.1'
 local release_major, release_minor, release_patch = release_version:match('^(%d+)%.(%d+)%.(%d+)$')
 set_version(release_version)
 set_license('GPL-3.0-or-later')
