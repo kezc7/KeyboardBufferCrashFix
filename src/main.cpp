@@ -1,4 +1,4 @@
-// Keyboard Buffer Crash Fix (Skyrim AE 1.6.1170, SKSE).
+// Keyboard Buffer Crash Fix (Skyrim AE 1.6.1170 and 1.7.104, SKSE).
 //
 // A vanilla crash, traced in the author's game on 2026-12-15 (the crash log,
 // then the code read from the running game):
@@ -18,7 +18,7 @@
 // fails, the count is set to 0 -- no keys this update -- and records whose key
 // code doesn't fit the key tables are dropped. The next frame's update reads
 // the keys as usual. Nothing else in the game is changed. GameFingerprints.h
-// has the evidence; KeyboardFetch.h has the read.
+// has the evidence, one row per build of the game; KeyboardFetch.h has the read.
 
 #include "pch.h"
 
@@ -34,7 +34,19 @@ namespace
 {
     constexpr std::string_view kName = "KeyboardBufferCrashFix";
     constexpr REL::Version kVersion{ KBCF_VERSION_MAJOR, KBCF_VERSION_MINOR, KBCF_VERSION_PATCH, 0 };
-    constexpr REL::Version kSupportedRuntime{ 1, 6, 1170, 0 };
+    constexpr REL::Version kAE1170{ 1, 6, 1170, 0 };
+    constexpr REL::Version kAE17{ 1, 7, 104, 0 };  // not in CommonLib's SKSE/Version.h
+
+    // The fingerprints for the running build, or null if it isn't one this plugin knows.
+    const kbcf::code::Build* FindBuild(const REL::Version& a_runtime)
+    {
+        for (const auto& build : kbcf::code::kBuilds) {
+            if (a_runtime == REL::Version{ build.major, build.minor, build.patch, 0 }) {
+                return &build;
+            }
+        }
+        return nullptr;
+    }
 
     std::atomic<std::uint32_t> g_saves{ 0 };
     std::atomic<std::uint32_t> g_dropped{ 0 };
@@ -90,7 +102,7 @@ namespace
         return text;
     }
 
-    void Install()
+    void Install(const kbcf::code::Build& a_build, const std::string& a_runtime)
     {
         const auto base = REL::Module::get().base();
         const auto fetch = REL::Relocation<std::uintptr_t>{ REL::ID(kbcf::code::kFetchId) }.address();
@@ -104,9 +116,9 @@ namespace
             const kbcf::code::Fingerprint*   fingerprint;  // null for a call site
         };
         const Check checks[] = {
-            { "keyboard read (ID 68678)", kbcf::code::Matches(fetch, kbcf::code::kFetch), fetch, &kbcf::code::kFetch },
-            { "keyboard update (ID 68782)", kbcf::code::Matches(process, kbcf::code::kProcessStart), process, &kbcf::code::kProcessStart },
-            { "keyboard update's call to the read", CallsTo(process + kbcf::code::kProcessCallFetch, fetch), process + kbcf::code::kProcessCallFetch, nullptr },
+            { "keyboard read (ID 68678)", kbcf::code::Matches(fetch, a_build.fetch), fetch, &a_build.fetch },
+            { "keyboard update (ID 68782)", kbcf::code::Matches(process, a_build.processStart), process, &a_build.processStart },
+            { "keyboard update's call to the read", CallsTo(process + a_build.processCallFetch, fetch), process + a_build.processCallFetch, nullptr },
         };
         bool ok = true;
         for (const auto& check : checks) {
@@ -114,12 +126,12 @@ namespace
                 continue;
             }
             ok = false;
-            SKSE::log::error("the game's {} isn't the original AE 1.6.1170 code: another mod has changed it, or this is another build of the game", check.what);
+            SKSE::log::error("the game's {} isn't the original AE {} code: another mod has changed it", check.what, a_runtime);
             if (check.fingerprint) {
                 const auto size = check.fingerprint->size;
-                SKSE::log::error("    found {:X} bytes hashing to {:016X} (expected {:016X}); they start {}", size,
-                                 kbcf::code::Fnv1a64(reinterpret_cast<const std::uint8_t*>(check.address), size),
-                                 check.fingerprint->hash, Hex(check.address, 16));
+                SKSE::log::error("    found {:X} bytes at SkyrimSE+{:X} hashing to {:016X} (expected {:016X}): {}", size,
+                                 check.address - base, kbcf::code::Fnv1a64(reinterpret_cast<const std::uint8_t*>(check.address), size),
+                                 check.fingerprint->hash, Hex(check.address, size));
             } else {
                 SKSE::log::error("    found {} at SkyrimSE+{:X}", Hex(check.address, 5), check.address - base);
             }
@@ -158,7 +170,7 @@ namespace
             SKSE::PluginDeclaration::String<256>("KezC7"),
             SKSE::PluginDeclaration::String<252>(),
             SKSE::StructCompatibility::Independent,
-            SKSE::PluginDeclaration::RuntimeCompatibility(kSupportedRuntime),
+            SKSE::PluginDeclaration::RuntimeCompatibility(kAE1170, kAE17),
             SKSE::PluginDeclaration::VersionNumber(0)
         });
     }
@@ -166,7 +178,7 @@ namespace
 
 extern "C" [[maybe_unused]] __declspec(dllexport) constinit SKSE::PluginDeclaration SKSEPlugin_Version = MakePluginDeclaration();
 
-// Only the SE and VR loaders call this; it declines everything but AE 1.6.1170.
+// Only the SE and VR loaders call this; it declines everything but AE 1.6.1170 and 1.7.104.
 extern "C" __declspec(dllexport) bool SKSEAPI SKSEPlugin_Query(const SKSE::QueryInterface* a_skse, SKSE::PluginInfo* a_info)
 {
     if (!a_skse || !a_info || a_skse->IsEditor()) {
@@ -175,17 +187,19 @@ extern "C" __declspec(dllexport) bool SKSEAPI SKSEPlugin_Query(const SKSE::Query
     a_info->infoVersion = SKSE::PluginInfo::kVersion;
     a_info->name = kName.data();
     a_info->version = kVersion.pack();
-    return a_skse->RuntimeVersion() == kSupportedRuntime;
+    return FindBuild(a_skse->RuntimeVersion()) != nullptr;
 }
 
 extern "C" __declspec(dllexport) bool SKSEAPI SKSEPlugin_Load(const SKSE::LoadInterface* a_skse)
 {
-    if (!a_skse || a_skse->IsEditor() || a_skse->RuntimeVersion() != kSupportedRuntime) {
+    const auto* build = a_skse ? FindBuild(a_skse->RuntimeVersion()) : nullptr;
+    if (!build || a_skse->IsEditor()) {
         return false;
     }
     SKSE::Init(a_skse);
     InitialiseLog();
-    SKSE::log::info("{} {} on Skyrim {}", kName, kVersion.string("."), a_skse->RuntimeVersion().string("."));
-    Install();
+    const auto runtime = a_skse->RuntimeVersion().string(".");
+    SKSE::log::info("{} {} on Skyrim {}", kName, kVersion.string("."), runtime);
+    Install(*build, runtime);
     return true;
 }

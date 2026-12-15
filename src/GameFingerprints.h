@@ -1,11 +1,15 @@
 #pragma once
 
-// The game code this plugin depends on, AE 1.6.1170 only: each range's length
-// and the FNV-1a 64-bit hash of its bytes, read from the running game's
-// decrypted code on 2026-12-15. Install() hashes the live code and installs
-// only if every check matches. The ranges hold no absolute addresses (every
-// operand is RIP-relative, register-relative or an immediate), so the hashes
-// are the same wherever the game is loaded.
+// The game code this plugin depends on, one row per supported build of the
+// game: each range's length and the FNV-1a 64-bit hash of its bytes, read
+// from the running game's decrypted code (AE 1.6.1170 on 2026-12-15, AE
+// 1.7.104 on PENDING). Install() hashes the live code and installs only if
+// every check matches. The ranges hold no absolute addresses (every operand is
+// RIP-relative, register-relative or an immediate), so the hashes are the same
+// wherever the game is loaded; they differ between builds whenever a call or
+// data target moved.
+//
+// The notes below are AE 1.6.1170's; on 1.7.104, see that row.
 //
 // The keyboard read, ID 68678 (0x7E bytes, ends in ret):
 //   test rdx,rdx / je ret                   no device: return, count untouched
@@ -33,12 +37,22 @@ namespace kbcf::code
         std::uint64_t hash;  // FNV-1a 64 of the bytes
     };
 
+    // Address Library IDs: the same on every AE build.
     inline constexpr std::uint64_t kFetchId = 68678;
-    inline constexpr Fingerprint   kFetch{ 0x7E, 0x1ED33437ACCB6088 };
-
     inline constexpr std::uint64_t kProcessId = 68782;
-    inline constexpr Fingerprint   kProcessStart{ 0xA6, 0x7D6240A7C28017B2 };
-    inline constexpr std::size_t   kProcessCallFetch = 0xA1;
+
+    struct Build
+    {
+        std::uint16_t major, minor, patch;  // the game's version
+        Fingerprint   fetch;                // ID 68678, all of it
+        Fingerprint   processStart;         // ID 68782, up to and including the call to 68678
+        std::size_t   processCallFetch;     // where in 68782 that call is
+    };
+
+    inline constexpr Build kBuilds[] = {
+        { 1, 6, 1170, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0x7D6240A7C28017B2 }, 0xA1 },
+        { 1, 7, 104, { 0x7E, 0x0 /* PENDING */ }, { 0xA6, 0x0 /* PENDING */ }, 0xA1 /* PENDING */ },
+    };
 
     // BSWin32KeyboardDevice layout the read serves: the device pointer and the
     // record buffer, 10 records ending where the key tables start.
