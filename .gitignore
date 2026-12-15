@@ -1,0 +1,6 @@
+build/
+.xmake/
+dist/
+lib/commonlibsse-ng/
+*.user
+*.suo
