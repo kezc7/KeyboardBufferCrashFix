@@ -3,13 +3,17 @@
 // The game code this plugin depends on, one row per supported build of the
 // game: each range's length and the FNV-1a 64-bit hash of its bytes, read
 // from the running game's decrypted code (AE 1.6.1170 on 2026-12-15, AE
-// 1.7.104 on PENDING). Install() hashes the live code and installs only if
+// 1.7.104 on 2026-12-15). Install() hashes the live code and installs only if
 // every check matches. The ranges hold no absolute addresses (every operand is
 // RIP-relative, register-relative or an immediate), so the hashes are the same
 // wherever the game is loaded; they differ between builds whenever a call or
 // data target moved.
 //
-// The notes below are AE 1.6.1170's; on 1.7.104, see that row.
+// The notes below are AE 1.6.1170's. On AE 1.7.104 the read is byte for byte
+// the same code (same hash), and the update has the same layout (count = 10 at
+// +0x23, device at +0x70, records at +0x78, the call at +0xA1, key tables at
+// +0x268, no key-code check); only its RIP-relative global at +0x92 and the
+// call's displacement differ, so its hash does.
 //
 // The keyboard read, ID 68678 (0x7E bytes, ends in ret):
 //   test rdx,rdx / je ret                   no device: return, count untouched
@@ -51,7 +55,7 @@ namespace kbcf::code
 
     inline constexpr Build kBuilds[] = {
         { 1, 6, 1170, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0x7D6240A7C28017B2 }, 0xA1 },
-        { 1, 7, 104, { 0x7E, 0x0 /* PENDING */ }, { 0xA6, 0x0 /* PENDING */ }, 0xA1 /* PENDING */ },
+        { 1, 7, 104, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0x3BA2D36D1EEECF54 }, 0xA1 },
     };
 
     // BSWin32KeyboardDevice layout the read serves: the device pointer and the

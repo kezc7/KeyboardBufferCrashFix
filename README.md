@@ -1,6 +1,6 @@
 # Keyboard Buffer Crash Fix
 
-An SKSE plugin for Skyrim AE 1.6.1170 that fixes a vanilla crash in the keyboard update.
+An SKSE plugin for Skyrim AE 1.6.1170 and 1.7.104 that fixes a vanilla crash in the keyboard update.
 
 ## The crash
 
@@ -17,7 +17,7 @@ The game's read (ID 68678) is replaced by the same read, done the same way: Acqu
 
 Nothing else in the game is changed. Alt-Tab Stuck Key Fix keeps working as before.
 
-Before installing, the plugin checks that the code it replaces and its one caller are exactly the original AE 1.6.1170 code. If they aren't, it doesn't install, says why in its log, and leaves the game unchanged.
+Before installing, the plugin checks that the code it replaces and its one caller are exactly the original code of the game version you run (1.6.1170 or 1.7.104). If they aren't, it doesn't install, says why in its log, and leaves the game unchanged.
 
 ## Log
 
@@ -25,11 +25,11 @@ Before installing, the plugin checks that the code it replaces and its one calle
 
 - `installed at SkyrimSE+CDA6F0 (ID 68678)`: the fix is active.
 - `the keyboard read failed ...; used no keys this update`: the fix stepped in. Without it, this is where the game would have read records it wasn't given.
-- `not installed`: another mod changed the same code, or this is another build of the game. The game runs as it would without this plugin.
+- `not installed`: another mod changed the same code. The log lists the code it found. The game runs as it would without this plugin.
 
 ## Requirements
 
-- Skyrim AE 1.6.1170
+- Skyrim AE 1.6.1170 or 1.7.104
 - SKSE
 - Address Library for SKSE Plugins
 
