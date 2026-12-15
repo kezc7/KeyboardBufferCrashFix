@@ -1,6 +1,6 @@
 # Builds KeyboardBufferCrashFix in release through neutral paths (tools\neutral-paths.ps1), runs fetchtest,
 # packages it for Mod Organizer 2 and checks that the DLL and PDB hold no local paths (pdbpaths.py):
-#   dist\KeyboardBufferCrashFix-<version>.zip   (SKSE\Plugins\KeyboardBufferCrashFix.dll, .pdb, readme, licence)
+#   dist\KeyboardBufferCrashFix-<version>.zip   (SKSE\Plugins\KeyboardBufferCrashFix.dll, .pdb, readme, licence, third-party notices)
 # Run from PowerShell 7:  tools\package.ps1
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -59,6 +59,7 @@ Copy-Item $dll.FullName, $pdb.FullName $plugins
 Copy-Item (Join-Path $root 'README.md') (Join-Path $plugins 'KeyboardBufferCrashFix-readme.md')
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $plugins 'KeyboardBufferCrashFix-LICENSE.txt')
 Copy-Item (Join-Path $root 'EXCEPTIONS.md') (Join-Path $plugins 'KeyboardBufferCrashFix-EXCEPTIONS.md')
+Copy-Item (Join-Path $root 'THIRD_PARTY_NOTICES.txt') (Join-Path $plugins 'KeyboardBufferCrashFix-THIRD_PARTY_NOTICES.txt')
 
 $zip = Join-Path $root "dist\$name.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }

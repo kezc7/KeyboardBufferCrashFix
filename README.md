@@ -46,3 +46,5 @@ This builds the release DLL, runs `fetchtest` (the read against a fake keyboard,
 ## Licence
 
 GPL-3.0-or-later with the Modding Exception. See `LICENSE` and `EXCEPTIONS.md`.
+
+The DLL is built with CommonLibSSE-NG 7.0.0 and, through it, spdlog, DirectXTK and DirectXMath (MIT). Their notices are in `THIRD_PARTY_NOTICES.txt`.
