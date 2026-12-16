@@ -7,7 +7,7 @@ Documentation only. The DLL is 1.2.0's, byte for byte (its log still says 1.2.0.
 - **Played on SE 1.5.97** (Steam, SKSE 2.0.20), in two runs:
   - a plain install: the log said `installed at SkyrimSE+C166D0 (ID 67376)`, Alt-Tab was used a lot, and the game didn't crash;
   - a Mod Organizer 2 list with Alt-Tab Stuck Key Fix (`AltTabFix.dll`), the mod whose refocus triggers the crash: the same log line, Alt-Tab used over and over, and no crash.
-- The log doesn't count failed reads yet, so it can't show whether a read failed during these runs. What was seen: the fix installs on 1.5.97, and the game didn't crash with Alt-Tab Stuck Key Fix and heavy Alt-Tab use.
+- Neither log has a `the keyboard read failed` or `the keyboard had no DirectInput device` line (only the version and install lines), so no keyboard read failed in either run: the crash case didn't come up, and the fix didn't have to step in. On 1.5.97 the fix installs; it hasn't yet been seen catching a failed read there.
 
 ## 1.2.0 (2026-12-16)
 
