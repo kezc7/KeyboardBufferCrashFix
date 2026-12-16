@@ -47,7 +47,7 @@ This builds the release DLL for SE and AE, runs `fetchtest` (the read against a 
 
 ## Changes
 
-See `CHANGELOG.md` (`KeyboardBufferCrashFix-CHANGELOG.md` in the download). 1.2.0 adds SE 1.5.97. It hasn't been played on 1.5.97 yet.
+See `CHANGELOG.md` (`KeyboardBufferCrashFix-CHANGELOG.md` in the download). 1.2.0 adds SE 1.5.97. On 1.5.97 it installs, and the game didn't crash with Alt-Tab Stuck Key Fix and heavy Alt-Tab use (two runs, 16 Dec 2026). The log doesn't count failed reads yet, so it can't show whether a read failed in those runs.
 
 ## Licence
 

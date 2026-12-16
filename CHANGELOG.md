@@ -1,6 +1,15 @@
 # Changelog
 
-## 1.2.0 (unreleased)
+## 1.2.1 (2026-12-16)
+
+Documentation only. The DLL is 1.2.0's, byte for byte (its log still says 1.2.0.0).
+
+- **Played on SE 1.5.97** (Steam, SKSE 2.0.20), in two runs:
+  - a plain install: the log said `installed at SkyrimSE+C166D0 (ID 67376)`, Alt-Tab was used a lot, and the game didn't crash;
+  - a Mod Organizer 2 list with Alt-Tab Stuck Key Fix (`AltTabFix.dll`), the mod whose refocus triggers the crash: the same log line, Alt-Tab used over and over, and no crash.
+- The log doesn't count failed reads yet, so it can't show whether a read failed during these runs. What was seen: the fix installs on 1.5.97, and the game didn't crash with Alt-Tab Stuck Key Fix and heavy Alt-Tab use.
+
+## 1.2.0 (2026-12-16)
 
 **Skyrim SE 1.5.97 support**, from the same DLL. AE 1.6.1170 and 1.7.104 behave as in 1.1.1.
 
@@ -13,7 +22,7 @@
 - The CommonLib build now includes SE (`--skyrim_se=y --skyrim_ae=y`).
 - The download includes this changelog (`KeyboardBufferCrashFix-CHANGELOG.md`).
 
-**Not yet played on 1.5.97.**
+Not yet played on 1.5.97 when released; see 1.2.1 for the first runs.
 
 ## 1.1.1 (2026-12-15)
 
