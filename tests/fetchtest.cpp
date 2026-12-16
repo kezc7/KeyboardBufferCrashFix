@@ -1,9 +1,10 @@
 // The keyboard read (src/KeyboardFetch.h) against a fake DirectInput device,
-// and the fingerprint hash against known values. No game needed:
+// the fingerprint hash against known values, and the fingerprint table. No game needed:
 //   xmake build fetchtest  then  xmake run fetchtest
 
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 
 #include "GameFingerprints.h"
 #include "KeyboardFetch.h"
@@ -171,6 +172,39 @@ int main()
         auto device = MakeDevice();
         const auto r = kbcf::Fetch(&device, nullptr, nullptr);
         Expect(r.asked == 0 && device.acquires == 0, "no count pointer: nothing is read");
+    }
+    {
+        // The fingerprint table (GameFingerprints.h): exactly the three builds, each with its own IDs.
+        namespace code = kbcf::code;
+        Expect(std::size(code::kBuilds) == 3, "the table has exactly three builds");
+        const auto* se = code::FindBuild(1, 5, 97);
+        const auto* ae1170 = code::FindBuild(1, 6, 1170);
+        const auto* ae17 = code::FindBuild(1, 7, 104);
+        Expect(se && ae1170 && ae17, "SE 1.5.97, AE 1.6.1170 and AE 1.7.104 each have a row");
+        Expect(!code::FindBuild(1, 5, 80) && !code::FindBuild(1, 6, 640) && !code::FindBuild(1, 6, 1179) && !code::FindBuild(1, 4, 15),
+               "SE 1.5.80, AE 1.6.640, GOG 1.6.1179 and VR 1.4.15 have none");
+        if (se && ae1170 && ae17) {
+            Expect(se->fetchId == 67376 && se->processId == 67472, "SE 1.5.97 uses SE IDs 67376 (the read) and 67472 (its caller)");
+            Expect(se->fetch.size == 0x7E && se->fetch.hash == 0x1ED33437ACCB6088, "SE 1.5.97's read: 0x7E bytes, hash 1ED33437ACCB6088");
+            Expect(se->processStart.size == 0xA6 && se->processStart.hash == 0xD6A04AFD83048273 && se->processCallFetch == 0xA1,
+                   "SE 1.5.97's caller: 0xA6 bytes, hash D6A04AFD83048273, the call at +0xA1");
+            Expect(se->fetch.hash == ae1170->fetch.hash && se->fetch.size == ae1170->fetch.size, "SE's read is AE's, byte for byte (same hash)");
+            Expect(se->processStart.hash != ae1170->processStart.hash && se->processStart.hash != ae17->processStart.hash,
+                   "SE's caller hashes differently from both AE callers");
+            Expect(ae1170->fetchId == 68678 && ae1170->processId == 68782 && ae17->fetchId == 68678 && ae17->processId == 68782,
+                   "both AE builds keep AE IDs 68678 and 68782");
+            Expect(ae1170->fetch.size == 0x7E && ae1170->fetch.hash == 0x1ED33437ACCB6088 && ae1170->processStart.size == 0xA6 &&
+                       ae1170->processStart.hash == 0x7D6240A7C28017B2 && ae1170->processCallFetch == 0xA1,
+                   "AE 1.6.1170's row is unchanged from 1.1.1");
+            Expect(ae17->fetch.size == 0x7E && ae17->fetch.hash == 0x1ED33437ACCB6088 && ae17->processStart.size == 0xA6 &&
+                       ae17->processStart.hash == 0x3BA2D36D1EEECF54 && ae17->processCallFetch == 0xA1,
+                   "AE 1.7.104's row is unchanged from 1.1.1");
+        }
+        bool callsLast = true;
+        for (const auto& build : code::kBuilds) {
+            callsLast = callsLast && build.processCallFetch + 5 == build.processStart.size;
+        }
+        Expect(callsLast, "every row's caller range ends with its 5-byte call to the read");
     }
     {
         const std::uint8_t bytes[] = { 'a', 'b', 'c' };

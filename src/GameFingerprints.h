@@ -1,19 +1,33 @@
 #pragma once
 
 // The game code this plugin depends on, one row per supported build of the
-// game: each range's length and the FNV-1a 64-bit hash of its bytes, read
-// from the running game's decrypted code (AE 1.6.1170 on 2026-12-15, AE
-// 1.7.104 on 2026-12-15). Install() hashes the live code and installs only if
-// every check matches. The ranges hold no absolute addresses (every operand is
-// RIP-relative, register-relative or an immediate), so the hashes are the same
-// wherever the game is loaded; they differ between builds whenever a call or
-// data target moved.
+// game: the Address Library IDs, each range's length and the FNV-1a 64-bit
+// hash of its bytes. AE 1.6.1170 and AE 1.7.104 were read from the running
+// game's decrypted code on 2026-12-15. SE 1.5.97 was read on 2026-12-16 from
+// SkyrimSE.exe 1.5.97.0 itself: its code section, decrypted in memory from
+// the Steam wrapper (the key is in the wrapper's header), with the IDs from
+// the SE Address Library (version-1-5-97-0.bin). Install() hashes the live
+// code and installs only if every check matches. The ranges hold no absolute
+// addresses (every operand is RIP-relative, register-relative or an immediate;
+// the exe has no relocation in them), so the hashes are the same wherever the
+// game is loaded; they differ between builds whenever a call or data target
+// moved.
 //
 // The notes below are AE 1.6.1170's. On AE 1.7.104 the read is byte for byte
 // the same code (same hash), and the update has the same layout (count = 10 at
 // +0x23, device at +0x70, records at +0x78, the call at +0xA1, key tables at
 // +0x268, no key-code check); only its RIP-relative global at +0x92 and the
 // call's displacement differ, so its hash does.
+//
+// On SE 1.5.97 the read is ID 67376 and BSWin32KeyboardDevice::Process is
+// ID 67472 (slot 2 of the class's vtable, SE ID 285449). The read is byte for
+// byte AE's (same hash): no device returns with the count untouched, and
+// GetDeviceData's result isn't checked. Process has the same layout as AE's
+// with the count store 2 bytes later: count = 10 at +0x25, rdx = [this+0x70],
+// r9 = this+0x78, the call at +0xA1, then each record's key code
+// [this + 0x78 + i*0x18] indexes [this + 0x268] with no check. Its global at
+// +0x92 and the call's displacement differ, so its hash does. 67472 is the
+// only caller of 67376 (one rel32 call in the whole code section, no pointer).
 //
 // The keyboard read, ID 68678 (0x7E bytes, ends in ret):
 //   test rdx,rdx / je ret                   no device: return, count untouched
@@ -41,22 +55,39 @@ namespace kbcf::code
         std::uint64_t hash;  // FNV-1a 64 of the bytes
     };
 
-    // Address Library IDs: the same on every AE build.
-    inline constexpr std::uint64_t kFetchId = 68678;
-    inline constexpr std::uint64_t kProcessId = 68782;
+    // Address Library IDs: the same on every AE build; SE has its own.
+    inline constexpr std::uint64_t kAEFetchId = 68678;
+    inline constexpr std::uint64_t kAEProcessId = 68782;
+    inline constexpr std::uint64_t kSEFetchId = 67376;
+    inline constexpr std::uint64_t kSEProcessId = 67472;
 
     struct Build
     {
         std::uint16_t major, minor, patch;  // the game's version
-        Fingerprint   fetch;                // ID 68678, all of it
-        Fingerprint   processStart;         // ID 68782, up to and including the call to 68678
-        std::size_t   processCallFetch;     // where in 68782 that call is
+        const char*   name;                 // for the log: "SE 1.5.97", "AE 1.6.1170"
+        std::uint64_t fetchId;              // the keyboard read
+        std::uint64_t processId;            // BSWin32KeyboardDevice::Process, its only caller
+        Fingerprint   fetch;                // the read, all of it
+        Fingerprint   processStart;         // Process, up to and including the call to the read
+        std::size_t   processCallFetch;     // where in Process that call is
     };
 
     inline constexpr Build kBuilds[] = {
-        { 1, 6, 1170, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0x7D6240A7C28017B2 }, 0xA1 },
-        { 1, 7, 104, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0x3BA2D36D1EEECF54 }, 0xA1 },
+        { 1, 5, 97, "SE 1.5.97", kSEFetchId, kSEProcessId, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0xD6A04AFD83048273 }, 0xA1 },
+        { 1, 6, 1170, "AE 1.6.1170", kAEFetchId, kAEProcessId, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0x7D6240A7C28017B2 }, 0xA1 },
+        { 1, 7, 104, "AE 1.7.104", kAEFetchId, kAEProcessId, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0x3BA2D36D1EEECF54 }, 0xA1 },
     };
+
+    // The row for a game version, or null if this plugin doesn't know it.
+    [[nodiscard]] constexpr const Build* FindBuild(std::uint16_t a_major, std::uint16_t a_minor, std::uint16_t a_patch) noexcept
+    {
+        for (const auto& build : kBuilds) {
+            if (build.major == a_major && build.minor == a_minor && build.patch == a_patch) {
+                return &build;
+            }
+        }
+        return nullptr;
+    }
 
     // BSWin32KeyboardDevice layout the read serves: the device pointer and the
     // record buffer, 10 records ending where the key tables start.

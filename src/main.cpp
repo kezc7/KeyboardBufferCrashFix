@@ -1,4 +1,4 @@
-// Keyboard Buffer Crash Fix (Skyrim AE 1.6.1170 and 1.7.104, SKSE).
+// Keyboard Buffer Crash Fix (Skyrim SE 1.5.97, AE 1.6.1170 and AE 1.7.104, SKSE).
 //
 // A vanilla crash, traced in the author's game on 2026-12-15 (the crash log,
 // then the code read from the running game):
@@ -19,6 +19,8 @@
 // code doesn't fit the key tables are dropped. The next frame's update reads
 // the keys as usual. Nothing else in the game is changed. GameFingerprints.h
 // has the evidence, one row per build of the game; KeyboardFetch.h has the read.
+// The IDs above are AE's; SE 1.5.97 has the same two functions as 67376 and
+// 67472, and the same bug.
 
 #include "pch.h"
 
@@ -26,6 +28,7 @@
 #include <cstring>
 #include <format>
 #include <string>
+#include <type_traits>
 
 #include "GameFingerprints.h"
 #include "KeyboardFetch.h"
@@ -34,18 +37,11 @@ namespace
 {
     constexpr std::string_view kName = "KeyboardBufferCrashFix";
     constexpr REL::Version kVersion{ KBCF_VERSION_MAJOR, KBCF_VERSION_MINOR, KBCF_VERSION_PATCH, 0 };
-    constexpr REL::Version kAE1170{ 1, 6, 1170, 0 };
-    constexpr REL::Version kAE17{ 1, 7, 104, 0 };  // not in CommonLib's SKSE/Version.h
 
     // The fingerprints for the running build, or null if it isn't one this plugin knows.
     const kbcf::code::Build* FindBuild(const REL::Version& a_runtime)
     {
-        for (const auto& build : kbcf::code::kBuilds) {
-            if (a_runtime == REL::Version{ build.major, build.minor, build.patch, 0 }) {
-                return &build;
-            }
-        }
-        return nullptr;
+        return a_runtime.build() == 0 ? kbcf::code::FindBuild(a_runtime.major(), a_runtime.minor(), a_runtime.patch()) : nullptr;
     }
 
     std::atomic<std::uint32_t> g_saves{ 0 };
@@ -57,7 +53,7 @@ namespace
         return a_count <= 20 || a_count % 100 == 0;
     }
 
-    // In place of ID 68678: (unused, IDirectInputDevice8*, &count, records).
+    // In place of the read (AE 68678, SE 67376): (unused, IDirectInputDevice8*, &count, records).
     void Fetch(void*, void* a_device, std::uint32_t* a_count, kbcf::Record* a_buffer)
     {
         const auto result = kbcf::Fetch(a_device, a_count, a_buffer);
@@ -102,22 +98,22 @@ namespace
         return text;
     }
 
-    void Install(const kbcf::code::Build& a_build, const std::string& a_runtime)
+    void Install(const kbcf::code::Build& a_build)
     {
         const auto base = REL::Module::get().base();
-        const auto fetch = REL::Relocation<std::uintptr_t>{ REL::ID(kbcf::code::kFetchId) }.address();
-        const auto process = REL::Relocation<std::uintptr_t>{ REL::ID(kbcf::code::kProcessId) }.address();
+        const auto fetch = REL::Relocation<std::uintptr_t>{ REL::ID(a_build.fetchId) }.address();
+        const auto process = REL::Relocation<std::uintptr_t>{ REL::ID(a_build.processId) }.address();
 
         struct Check
         {
-            const char*                      what;
+            std::string                      what;
             bool                             ok;
             std::uintptr_t                   address;
             const kbcf::code::Fingerprint*   fingerprint;  // null for a call site
         };
         const Check checks[] = {
-            { "keyboard read (ID 68678)", kbcf::code::Matches(fetch, a_build.fetch), fetch, &a_build.fetch },
-            { "keyboard update (ID 68782)", kbcf::code::Matches(process, a_build.processStart), process, &a_build.processStart },
+            { std::format("keyboard read (ID {})", a_build.fetchId), kbcf::code::Matches(fetch, a_build.fetch), fetch, &a_build.fetch },
+            { std::format("keyboard update (ID {})", a_build.processId), kbcf::code::Matches(process, a_build.processStart), process, &a_build.processStart },
             { "keyboard update's call to the read", CallsTo(process + a_build.processCallFetch, fetch), process + a_build.processCallFetch, nullptr },
         };
         bool ok = true;
@@ -126,7 +122,7 @@ namespace
                 continue;
             }
             ok = false;
-            SKSE::log::error("the game's {} isn't the original AE {} code: another mod has changed it", check.what, a_runtime);
+            SKSE::log::error("the game's {} isn't the original {} code: another mod has changed it", check.what, a_build.name);
             if (check.fingerprint) {
                 const auto size = check.fingerprint->size;
                 SKSE::log::error("    found {:X} bytes at SkyrimSE+{:X} hashing to {:016X} (expected {:016X}): {}", size,
@@ -144,7 +140,7 @@ namespace
         SKSE::AllocTrampoline(14);
         SKSE::GetTrampoline().write_branch<5>(fetch, &Fetch);
         SKSE::log::info("installed at SkyrimSE+{:X} (ID {}): a failed keyboard read now gives no keys instead of old records",
-                        fetch - base, kbcf::code::kFetchId);
+                        fetch - base, a_build.fetchId);
     }
 
     void InitialiseLog()
@@ -162,23 +158,30 @@ namespace
         spdlog::set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%l] %v");
     }
 
-    constexpr SKSE::PluginDeclaration MakePluginDeclaration()
+    // The AE loader reads this: exactly the builds in GameFingerprints.h, then zeros. (1.1.1 wrote 1.0.0.0
+    // into the unused slots; SKSE skips them either way.) Otherwise as 1.1.1: no struct use, no
+    // version-independence bits, no minimum SKSE version.
+    constexpr SKSE::PluginVersionData MakePluginVersionData()
     {
-        return SKSE::PluginDeclaration({
-            SKSE::PluginDeclaration::VersionNumber(kVersion),
-            SKSE::PluginDeclaration::String<256>(kName),
-            SKSE::PluginDeclaration::String<256>("KezC7"),
-            SKSE::PluginDeclaration::String<252>(),
-            SKSE::StructCompatibility::Independent,
-            SKSE::PluginDeclaration::RuntimeCompatibility(kAE1170, kAE17),
-            SKSE::PluginDeclaration::VersionNumber(0)
-        });
+        static_assert(std::size(kbcf::code::kBuilds) < std::extent_v<decltype(SKSE::PluginVersionData::compatibleVersions)>);
+        SKSE::PluginVersionData version{};
+        version.PluginVersion(kVersion);
+        version.PluginName(kName);
+        version.AuthorName("KezC7");
+        version.versionIndependenceEx = SKSE::PluginVersionData::kVersionIndependentEx_NoStructUse;
+        version.versionIndependence = 0;
+        std::size_t i = 0;
+        for (const auto& build : kbcf::code::kBuilds) {
+            version.compatibleVersions[i++] = REL::Version{ build.major, build.minor, build.patch, 0 }.pack();
+        }
+        return version;
     }
 }
 
-extern "C" [[maybe_unused]] __declspec(dllexport) constinit SKSE::PluginDeclaration SKSEPlugin_Version = MakePluginDeclaration();
+extern "C" [[maybe_unused]] __declspec(dllexport) constinit SKSE::PluginVersionData SKSEPlugin_Version = MakePluginVersionData();
 
-// Only the SE and VR loaders call this; it declines everything but AE 1.6.1170 and 1.7.104.
+// Only the SE and VR loaders call this (the AE loader reads SKSEPlugin_Version): it accepts exactly
+// the builds in GameFingerprints.h, so on SE that is 1.5.97, and declines everything else.
 extern "C" __declspec(dllexport) bool SKSEAPI SKSEPlugin_Query(const SKSE::QueryInterface* a_skse, SKSE::PluginInfo* a_info)
 {
     if (!a_skse || !a_info || a_skse->IsEditor()) {
@@ -200,6 +203,6 @@ extern "C" __declspec(dllexport) bool SKSEAPI SKSEPlugin_Load(const SKSE::LoadIn
     InitialiseLog();
     const auto runtime = a_skse->RuntimeVersion().string(".");
     SKSE::log::info("{} {} on Skyrim {}", kName, kVersion.string("."), runtime);
-    Install(*build, runtime);
+    Install(*build);
     return true;
 }

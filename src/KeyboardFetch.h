@@ -1,6 +1,6 @@
 #pragma once
 
-// The keyboard's DirectInput read (ID 68678 on AE 1.6.1170), done the same way
+// The keyboard's DirectInput read (ID 68678 on AE, 67376 on SE 1.5.97), done the same way
 // as the game, with one difference: the game trusts the record count only when
 // DirectInput says the read worked.
 //
@@ -9,7 +9,7 @@
 //   Acquire() fails: count = 0, return;
 //   Poll(), then GetDeviceData(0x18, buffer, &count, 0), and its result is ignored.
 //
-// Its caller, BSWin32KeyboardDevice::Process (ID 68782), sets the count to 10,
+// Its caller, BSWin32KeyboardDevice::Process (AE 68782, SE 67472), sets the count to 10,
 // the size of its record buffer, before the read, and afterwards uses each
 // record's key code as an index into its 256-byte key tables. When the read
 // returns no records -- no device, or GetDeviceData failing, as it does while
