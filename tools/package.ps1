@@ -1,6 +1,6 @@
 # Builds KeyboardBufferCrashFix in release through neutral paths (tools\neutral-paths.ps1), runs fetchtest,
 # packages it for Mod Organizer 2 and checks that the DLL and PDB hold no local paths (pdbpaths.py):
-#   dist\KeyboardBufferCrashFix-<version>.zip   (SKSE\Plugins\KeyboardBufferCrashFix.dll, .pdb, readme, licence, third-party notices)
+#   dist\KeyboardBufferCrashFix-<version>.zip   (SKSE\Plugins\KeyboardBufferCrashFix.dll, .pdb, readme, changelog, licence, third-party notices)
 # Run from PowerShell 7:  tools\package.ps1
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -24,8 +24,8 @@ $neutral = Enter-NeutralPaths $root $env:XMAKE_GLOBALDIR
 $started = Get-Date
 try {
     Push-Location -LiteralPath $neutral.Root
-    # Always the AE-only release build, whatever the tree was last configured for.
-    xmake f -c -P $neutral.Root -y -p windows -a x64 -m release --vs=2022 --skyrim_se=n --skyrim_ae=y --skyrim_vr=n
+    # Always the SE and AE release build (one DLL), whatever the tree was last configured for.
+    xmake f -c -P $neutral.Root -y -p windows -a x64 -m release --vs=2022 --skyrim_se=y --skyrim_ae=y --skyrim_vr=n
     if ($LASTEXITCODE -ne 0) { throw 'configure failed' }
     xmake build -P $neutral.Root -y fetchtest
     if ($LASTEXITCODE -ne 0) { throw 'fetchtest build failed' }
@@ -57,6 +57,7 @@ if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force $plugins | Out-Null
 Copy-Item $dll.FullName, $pdb.FullName $plugins
 Copy-Item (Join-Path $root 'README.md') (Join-Path $plugins 'KeyboardBufferCrashFix-readme.md')
+Copy-Item (Join-Path $root 'CHANGELOG.md') (Join-Path $plugins 'KeyboardBufferCrashFix-CHANGELOG.md')
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $plugins 'KeyboardBufferCrashFix-LICENSE.txt')
 Copy-Item (Join-Path $root 'EXCEPTIONS.md') (Join-Path $plugins 'KeyboardBufferCrashFix-EXCEPTIONS.md')
 Copy-Item (Join-Path $root 'THIRD_PARTY_NOTICES.txt') (Join-Path $plugins 'KeyboardBufferCrashFix-THIRD_PARTY_NOTICES.txt')
@@ -67,7 +68,13 @@ if (Test-Path $zip) { Remove-Item -Force $zip }
 if ($LASTEXITCODE -ne 0) { throw 'zip failed' }
 
 # No local paths in the DLL or the PDB: release zips keep the PDB, with neutral paths only.
-$pdbpaths = Join-Path (Split-Path -Parent $root) 'DovahSuite PO\tools\po\pdbpaths.py'
+# The checker is in the DovahSuite PO folder beside the repo, or beside a parent folder when building from a worktree.
+$pdbpaths = $null
+for ($dir = Split-Path -Parent $root; $dir; $dir = Split-Path -Parent $dir) {
+    $candidate = Join-Path $dir 'DovahSuite PO\tools\po\pdbpaths.py'
+    if (Test-Path -LiteralPath $candidate) { $pdbpaths = $candidate; break }
+}
+if (-not $pdbpaths) { throw "no DovahSuite PO\tools\po\pdbpaths.py beside the repo or a parent folder; $zip is not a release" }
 & python -I $pdbpaths $zip
 if ($LASTEXITCODE -ne 0) { throw "local paths in the DLL or PDB: see the list above; $zip is not a release" }
 
