@@ -191,7 +191,21 @@ int main()
             Expect(gog->processStart.size == 0xA6 && gog->processStart.hash == 0x38A7841C1803B3C1 && gog->processCallFetch == 0xA1,
                    "GOG 1.6.1179's caller: 0xA6 bytes, hash 38A7841C1803B3C1, the call at +0xA1");
             Expect(std::string_view(gog->name) == "AE 1.6.1179", "GOG 1.6.1179's row is named AE 1.6.1179 in the log");
+            // What SKSEPlugin_Version declares for it: REL::Version's packing, major << 24 | minor << 16 | patch << 4 | last.
+            const auto packed = std::uint32_t{ gog->major } << 24 | std::uint32_t{ gog->minor } << 16 | std::uint32_t{ gog->patch } << 4 | gog->type;
+            Expect(gog->type == code::kGOG && packed == 0x010649B1, "GOG 1.6.1179 is declared as 1.6.1179.1 (010649B1), the value GOG's SKSE compares");
         }
+        bool steamRows = true;
+        for (const auto& build : code::kBuilds) {
+            steamRows = steamRows && (&build == gog || build.type == code::kSteam);
+        }
+        Expect(steamRows, "every other row is a Steam build (runtime type 0), declared as before");
+        Expect(code::FindRuntime(1, 6, 1179, code::kGOG) == gog && !code::FindRuntime(1, 6, 1179, code::kSteam),
+               "SKSE's 1.6.1179.1 finds the GOG row; 1.6.1179.0 doesn't");
+        Expect(code::FindRuntime(1, 6, 1170, code::kSteam) == ae1170 && !code::FindRuntime(1, 6, 1170, code::kGOG) &&
+                   code::FindRuntime(1, 7, 104, code::kSteam) == ae17 && code::FindRuntime(1, 5, 97, code::kSteam) == se &&
+                   !code::FindRuntime(1, 6, 1170, 2),
+               "the Steam builds are found as x.y.z.0 only, as in 1.2.1");
         if (se && ae1170 && gog && ae17) {
             Expect(gog->processStart.hash != ae1170->processStart.hash && gog->processStart.hash != ae17->processStart.hash &&
                        gog->processStart.hash != se->processStart.hash,

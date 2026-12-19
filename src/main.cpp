@@ -38,10 +38,11 @@ namespace
     constexpr std::string_view kName = "KeyboardBufferCrashFix";
     constexpr REL::Version kVersion{ KBCF_VERSION_MAJOR, KBCF_VERSION_MINOR, KBCF_VERSION_PATCH, 0 };
 
-    // The fingerprints for the running build, or null if it isn't one this plugin knows.
+    // The fingerprints for the running build, or null if it isn't one this plugin knows. a_runtime is
+    // the version SKSE reports, whose last part is its runtime type (1.6.1179.1 on GOG).
     const kbcf::code::Build* FindBuild(const REL::Version& a_runtime)
     {
-        return a_runtime.build() == 0 ? kbcf::code::FindBuild(a_runtime.major(), a_runtime.minor(), a_runtime.patch()) : nullptr;
+        return kbcf::code::FindRuntime(a_runtime.major(), a_runtime.minor(), a_runtime.patch(), a_runtime.build());
     }
 
     std::atomic<std::uint32_t> g_saves{ 0 };
@@ -158,7 +159,8 @@ namespace
         spdlog::set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%l] %v");
     }
 
-    // The AE loader reads this: exactly the builds in GameFingerprints.h, then zeros. (1.1.1 wrote 1.0.0.0
+    // The AE loader reads this: exactly the builds in GameFingerprints.h, each packed with its SKSE
+    // runtime type (GOG 1.6.1179 as 1.6.1179.1, 010649B1, the value GOG's SKSE compares), then zeros. (1.1.1 wrote 1.0.0.0
     // into the unused slots; SKSE skips them either way.) Otherwise as 1.1.1: no struct use, no
     // version-independence bits, no minimum SKSE version.
     constexpr SKSE::PluginVersionData MakePluginVersionData()
@@ -172,7 +174,7 @@ namespace
         version.versionIndependence = 0;
         std::size_t i = 0;
         for (const auto& build : kbcf::code::kBuilds) {
-            version.compatibleVersions[i++] = REL::Version{ build.major, build.minor, build.patch, 0 }.pack();
+            version.compatibleVersions[i++] = REL::Version{ build.major, build.minor, build.patch, build.type }.pack();
         }
         return version;
     }

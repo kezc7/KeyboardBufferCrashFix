@@ -25,7 +25,7 @@ Before installing, the plugin checks that the code it replaces, and its one call
 
 `Documents\My Games\Skyrim Special Edition\SKSE\KeyboardBufferCrashFix.log`
 
-- `installed at SkyrimSE+CDA6F0 (ID 68678)` on AE 1.6.1170, `installed at SkyrimSE+CDC1A0 (ID 68678)` on GOG AE 1.6.1179, `installed at SkyrimSE+C166D0 (ID 67376)` on SE 1.5.97: the fix is active.
+- `installed at SkyrimSE+CDA6F0 (ID 68678)` on AE 1.6.1170, `installed at SkyrimSE+CDC1A0 (ID 68678)` on GOG AE 1.6.1179, `installed at SkyrimSE+C166D0 (ID 67376)` on SE 1.5.97: the fix is active. On GOG the line before it says `on Skyrim 1.6.1179.1`: SKSE marks the GOG build with a final 1.
 - `the keyboard read failed ...; used no keys this update`: the fix stepped in. Without it, this is where the game would have read records it wasn't given.
 - `not installed`: another mod changed the same code. The log lists the code it found. The game runs as it would without this plugin.
 

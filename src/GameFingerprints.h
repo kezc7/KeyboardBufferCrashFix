@@ -68,9 +68,16 @@ namespace kbcf::code
     inline constexpr std::uint64_t kSEFetchId = 67376;
     inline constexpr std::uint64_t kSEProcessId = 67472;
 
+    // SKSE's runtime type, the low nibble of the version SKSE packs and compares exactly: 0 for the
+    // Steam builds, 1 for GOG. GOG's SKSE reports 1.6.1179 as 1.6.1179.1 (010649B1), although the
+    // exe's own file version, which picks the Address Library file, is 1.6.1179.0.
+    inline constexpr std::uint16_t kSteam = 0;
+    inline constexpr std::uint16_t kGOG = 1;
+
     struct Build
     {
         std::uint16_t major, minor, patch;  // the game's version
+        std::uint16_t type;                 // SKSE's runtime type: kSteam or kGOG
         const char*   name;                 // for the log: "SE 1.5.97", "AE 1.6.1170"
         std::uint64_t fetchId;              // the keyboard read
         std::uint64_t processId;            // BSWin32KeyboardDevice::Process, its only caller
@@ -80,10 +87,10 @@ namespace kbcf::code
     };
 
     inline constexpr Build kBuilds[] = {
-        { 1, 5, 97, "SE 1.5.97", kSEFetchId, kSEProcessId, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0xD6A04AFD83048273 }, 0xA1 },
-        { 1, 6, 1170, "AE 1.6.1170", kAEFetchId, kAEProcessId, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0x7D6240A7C28017B2 }, 0xA1 },
-        { 1, 6, 1179, "AE 1.6.1179", kAEFetchId, kAEProcessId, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0x38A7841C1803B3C1 }, 0xA1 },
-        { 1, 7, 104, "AE 1.7.104", kAEFetchId, kAEProcessId, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0x3BA2D36D1EEECF54 }, 0xA1 },
+        { 1, 5, 97, kSteam, "SE 1.5.97", kSEFetchId, kSEProcessId, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0xD6A04AFD83048273 }, 0xA1 },
+        { 1, 6, 1170, kSteam, "AE 1.6.1170", kAEFetchId, kAEProcessId, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0x7D6240A7C28017B2 }, 0xA1 },
+        { 1, 6, 1179, kGOG, "AE 1.6.1179", kAEFetchId, kAEProcessId, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0x38A7841C1803B3C1 }, 0xA1 },
+        { 1, 7, 104, kSteam, "AE 1.7.104", kAEFetchId, kAEProcessId, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0x3BA2D36D1EEECF54 }, 0xA1 },
     };
 
     // The row for a game version, or null if this plugin doesn't know it.
@@ -95,6 +102,15 @@ namespace kbcf::code
             }
         }
         return nullptr;
+    }
+
+    // The row for the version SKSE reports (major, minor, patch, runtime type), or null: the type
+    // must match too, so 1.6.1179 is GOG's 1.6.1179.1 only.
+    [[nodiscard]] constexpr const Build* FindRuntime(std::uint16_t a_major, std::uint16_t a_minor, std::uint16_t a_patch,
+                                                     std::uint16_t a_type) noexcept
+    {
+        const auto* build = FindBuild(a_major, a_minor, a_patch);
+        return build && build->type == a_type ? build : nullptr;
     }
 
     // BSWin32KeyboardDevice layout the read serves: the device pointer and the
