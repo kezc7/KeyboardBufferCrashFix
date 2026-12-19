@@ -1,4 +1,4 @@
-// Keyboard Buffer Crash Fix (Skyrim SE 1.5.97, AE 1.6.1170 and AE 1.7.104, SKSE).
+// Keyboard Buffer Crash Fix (Skyrim SE 1.5.97, AE 1.6.1170, GOG AE 1.6.1179 and AE 1.7.104, SKSE).
 //
 // A vanilla crash, traced in the author's game on 2026-12-15 (the crash log,
 // then the code read from the running game):

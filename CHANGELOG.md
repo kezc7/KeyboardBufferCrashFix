@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2 (2026-12-19)
+
+- Supports the GOG release of Skyrim AE (1.6.1179).
+
 ## 1.2.1 (2026-12-16)
 
 Documentation only. The DLL is 1.2.0's, byte for byte (its log still says 1.2.0.0).

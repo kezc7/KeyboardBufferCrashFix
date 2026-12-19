@@ -2,7 +2,7 @@
 
 // The game code this plugin depends on, one row per supported build of the
 // game: the Address Library IDs, each range's length and the FNV-1a 64-bit
-// hash of its bytes. AE 1.6.1170 and AE 1.7.104 were read from the running
+// hash of its bytes. AE 1.6.1170 and AE 1.7.104 (Steam) were read from the running
 // game's decrypted code on 2026-12-15. SE 1.5.97 was read on 2026-12-16 from
 // SkyrimSE.exe 1.5.97.0 itself: its code section, decrypted in memory from
 // the Steam wrapper (the key is in the wrapper's header), with the IDs from
@@ -18,6 +18,13 @@
 // +0x23, device at +0x70, records at +0x78, the call at +0xA1, key tables at
 // +0x268, no key-code check); only its RIP-relative global at +0x92 and the
 // call's displacement differ, so its hash does.
+//
+// GOG AE 1.6.1179 was read on 2026-12-19 from its SkyrimSE.exe on disk (no
+// Steam wrapper), with the IDs from versionlib-1-6-1179-0.bin. Same IDs as
+// 1.6.1170. The read is byte for byte the same code (same hash). The update
+// is 1.6.1170's code placed differently: with its RIP-relative global (ID
+// 403554, operand at +0x94) and the call at +0xA1 pointed back at 1.6.1170's
+// addresses, its bytes hash to 1.6.1170's value, so only its own hash differs.
 //
 // On SE 1.5.97 the read is ID 67376 and BSWin32KeyboardDevice::Process is
 // ID 67472 (slot 2 of the class's vtable, SE ID 285449). The read is byte for
@@ -75,6 +82,7 @@ namespace kbcf::code
     inline constexpr Build kBuilds[] = {
         { 1, 5, 97, "SE 1.5.97", kSEFetchId, kSEProcessId, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0xD6A04AFD83048273 }, 0xA1 },
         { 1, 6, 1170, "AE 1.6.1170", kAEFetchId, kAEProcessId, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0x7D6240A7C28017B2 }, 0xA1 },
+        { 1, 6, 1179, "AE 1.6.1179", kAEFetchId, kAEProcessId, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0x38A7841C1803B3C1 }, 0xA1 },
         { 1, 7, 104, "AE 1.7.104", kAEFetchId, kAEProcessId, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0x3BA2D36D1EEECF54 }, 0xA1 },
     };
 
