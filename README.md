@@ -47,7 +47,7 @@ This builds the release DLL for SE and AE, runs `fetchtest` (the read against a 
 
 ## Changes
 
-See `CHANGELOG.md` (`KeyboardBufferCrashFix-CHANGELOG.md` in the download). 1.2.2 adds GOG AE 1.6.1179, and 1.2.0 added SE 1.5.97. On 1.5.97 it installs, and the game didn't crash with Alt-Tab Stuck Key Fix and heavy Alt-Tab use (two runs, 16 Dec 2026). No keyboard read failed in those runs, so the fix didn't have to step in.
+See `CHANGELOG.md` (`KeyboardBufferCrashFix-CHANGELOG.md` in the download). 1.2.2 adds GOG AE 1.6.1179, and 1.2.0 added SE 1.5.97. On 1.5.97 it installs, and the game didn't crash with Alt-Tab Stuck Key Fix and heavy Alt-Tab use (two runs, 16 Dec 2026). No keyboard read failed in those runs, so the fix didn't have to step in. On GOG 1.6.1179 it installs at `SkyrimSE+CDC1A0`, and the game didn't crash in about 20 minutes of play (20 Dec 2026). No keyboard read failed there either.
 
 ## Licence
 
