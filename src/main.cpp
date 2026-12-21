@@ -1,4 +1,5 @@
 // Keyboard Buffer Crash Fix (Skyrim SE 1.5.97, AE 1.6.1170, GOG AE 1.6.1179 and AE 1.7.104, SKSE).
+// This build also runs on GOG AE 1.6.659: an experimental variant, labelled as such in its log.
 //
 // A vanilla crash, traced in the author's game on 2026-12-15 (the crash log,
 // then the code read from the running game):
@@ -37,6 +38,7 @@ namespace
 {
     constexpr std::string_view kName = "KeyboardBufferCrashFix";
     constexpr REL::Version kVersion{ KBCF_VERSION_MAJOR, KBCF_VERSION_MINOR, KBCF_VERSION_PATCH, 0 };
+    constexpr std::string_view kVariant = "GOG 1.6.659 Experimental";
 
     // The fingerprints for the running build, or null if it isn't one this plugin knows. a_runtime is
     // the version SKSE reports, whose last part is its runtime type (1.6.1179.1 on GOG).
@@ -204,7 +206,7 @@ extern "C" __declspec(dllexport) bool SKSEAPI SKSEPlugin_Load(const SKSE::LoadIn
     SKSE::Init(a_skse);
     InitialiseLog();
     const auto runtime = a_skse->RuntimeVersion().string(".");
-    SKSE::log::info("{} {} on Skyrim {}", kName, kVersion.string("."), runtime);
+    SKSE::log::info("{} {} ({}) on Skyrim {}", kName, kVersion.string("."), kVariant, runtime);
     Install(*build);
     return true;
 }

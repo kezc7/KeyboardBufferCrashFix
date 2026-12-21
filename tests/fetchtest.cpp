@@ -175,16 +175,17 @@ int main()
         Expect(r.asked == 0 && device.acquires == 0, "no count pointer: nothing is read");
     }
     {
-        // The fingerprint table (GameFingerprints.h): exactly the four builds, each with its own IDs.
+        // The fingerprint table (GameFingerprints.h): exactly the five builds, each with its own IDs.
         namespace code = kbcf::code;
-        Expect(std::size(code::kBuilds) == 4, "the table has exactly four builds");
+        Expect(std::size(code::kBuilds) == 5, "the table has exactly five builds");
         const auto* se = code::FindBuild(1, 5, 97);
         const auto* ae1170 = code::FindBuild(1, 6, 1170);
         const auto* gog = code::FindBuild(1, 6, 1179);
+        const auto* gog659 = code::FindBuild(1, 6, 659);
         const auto* ae17 = code::FindBuild(1, 7, 104);
         Expect(se && ae1170 && gog && ae17, "SE 1.5.97, AE 1.6.1170, GOG AE 1.6.1179 and AE 1.7.104 each have a row");
-        Expect(!code::FindBuild(1, 5, 80) && !code::FindBuild(1, 6, 640) && !code::FindBuild(1, 6, 1130) && !code::FindBuild(1, 4, 15),
-               "SE 1.5.80, AE 1.6.640, AE 1.6.1130 and VR 1.4.15 have none");
+        Expect(!code::FindBuild(1, 5, 80) && !code::FindBuild(1, 6, 640) && !code::FindBuild(1, 6, 629) && !code::FindBuild(1, 6, 1130) && !code::FindBuild(1, 4, 15),
+               "SE 1.5.80, AE 1.6.640, AE 1.6.629, AE 1.6.1130 and VR 1.4.15 have none");
         if (gog) {
             Expect(gog->fetchId == 68678 && gog->processId == 68782, "GOG 1.6.1179 keeps AE IDs 68678 and 68782");
             Expect(gog->fetch.size == 0x7E && gog->fetch.hash == 0x1ED33437ACCB6088, "GOG 1.6.1179's read: 0x7E bytes, hash 1ED33437ACCB6088 (AE's)");
@@ -195,9 +196,22 @@ int main()
             const auto packed = std::uint32_t{ gog->major } << 24 | std::uint32_t{ gog->minor } << 16 | std::uint32_t{ gog->patch } << 4 | gog->type;
             Expect(gog->type == code::kGOG && packed == 0x010649B1, "GOG 1.6.1179 is declared as 1.6.1179.1 (010649B1), the value GOG's SKSE compares");
         }
+        Expect(gog659 != nullptr, "GOG AE 1.6.659 has a row");
+        if (gog659) {
+            Expect(gog659->fetchId == 68678 && gog659->processId == 68782, "GOG 1.6.659 keeps AE IDs 68678 and 68782");
+            Expect(gog659->fetch.size == 0x7E && gog659->fetch.hash == 0x1ED33437ACCB6088, "GOG 1.6.659's read: 0x7E bytes, hash 1ED33437ACCB6088 (AE's)");
+            Expect(gog659->processStart.size == 0xA6 && gog659->processStart.hash == 0xB448FFA49C4677CE && gog659->processCallFetch == 0xA1,
+                   "GOG 1.6.659's caller: 0xA6 bytes, hash B448FFA49C4677CE, the call at +0xA1");
+            Expect(std::string_view(gog659->name) == "AE 1.6.659", "GOG 1.6.659's row is named AE 1.6.659 in the log");
+            const auto packed = std::uint32_t{ gog659->major } << 24 | std::uint32_t{ gog659->minor } << 16 | std::uint32_t{ gog659->patch } << 4 | gog659->type;
+            Expect(gog659->type == code::kGOG && packed == 0x01062931, "GOG 1.6.659 is declared as 1.6.659.1 (01062931)");
+            Expect(code::FindRuntime(1, 6, 659, code::kGOG) == gog659 && !code::FindRuntime(1, 6, 659, code::kSteam),
+                   "SKSE's 1.6.659.1 finds the GOG 1.6.659 row; 1.6.659.0 doesn't");
+            Expect(gog && gog659->processStart.hash != gog->processStart.hash, "GOG 1.6.659's caller hashes differently from 1.6.1179's");
+        }
         bool steamRows = true;
         for (const auto& build : code::kBuilds) {
-            steamRows = steamRows && (&build == gog || build.type == code::kSteam);
+            steamRows = steamRows && (&build == gog || &build == gog659 || build.type == code::kSteam);
         }
         Expect(steamRows, "every other row is a Steam build (runtime type 0), declared as before");
         Expect(code::FindRuntime(1, 6, 1179, code::kGOG) == gog && !code::FindRuntime(1, 6, 1179, code::kSteam),

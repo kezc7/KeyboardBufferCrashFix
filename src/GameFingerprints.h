@@ -26,6 +26,18 @@
 // 403554, operand at +0x94) and the call at +0xA1 pointed back at 1.6.1170's
 // addresses, its bytes hash to 1.6.1170's value, so only its own hash differs.
 //
+// GOG AE 1.6.659 (an experimental build for a GOG install downgraded to it)
+// was read on 2026-12-21 from its SkyrimSE.exe on disk (file version
+// 1.6.659.0, no Steam wrapper), with the IDs from versionlib-1-6-659-0.bin.
+// Same IDs as 1.6.1170. The read is byte for byte the same code (same hash).
+// The update's first 0xA6 bytes are 1.6.1170's code placed differently: with
+// the global at +0x94 (ID 403554) and the call at +0xA1 (to 68678) pointed
+// back at 1.6.1170's addresses, they hash to 1.6.1170's value. Past them, the
+// whole of Process (0x403 bytes) is 1.6.1179's instruction for instruction
+// once calls and data are named by ID; only its switch table's image-relative
+// entries differ. So the record loop and the key tables are where 1.6.1170
+// has them.
+//
 // On SE 1.5.97 the read is ID 67376 and BSWin32KeyboardDevice::Process is
 // ID 67472 (slot 2 of the class's vtable, SE ID 285449). The read is byte for
 // byte AE's (same hash): no device returns with the count untouched, and
@@ -70,7 +82,8 @@ namespace kbcf::code
 
     // SKSE's runtime type, the low nibble of the version SKSE packs and compares exactly: 0 for the
     // Steam builds, 1 for GOG. GOG's SKSE reports 1.6.1179 as 1.6.1179.1 (010649B1), although the
-    // exe's own file version, which picks the Address Library file, is 1.6.1179.0.
+    // exe's own file version, which picks the Address Library file, is 1.6.1179.0. GOG's SKSE 2.2.3
+    // is expected to report 1.6.659 the same way, as 1.6.659.1 (01062931).
     inline constexpr std::uint16_t kSteam = 0;
     inline constexpr std::uint16_t kGOG = 1;
 
@@ -89,6 +102,7 @@ namespace kbcf::code
     inline constexpr Build kBuilds[] = {
         { 1, 5, 97, kSteam, "SE 1.5.97", kSEFetchId, kSEProcessId, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0xD6A04AFD83048273 }, 0xA1 },
         { 1, 6, 1170, kSteam, "AE 1.6.1170", kAEFetchId, kAEProcessId, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0x7D6240A7C28017B2 }, 0xA1 },
+        { 1, 6, 659, kGOG, "AE 1.6.659", kAEFetchId, kAEProcessId, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0xB448FFA49C4677CE }, 0xA1 },
         { 1, 6, 1179, kGOG, "AE 1.6.1179", kAEFetchId, kAEProcessId, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0x38A7841C1803B3C1 }, 0xA1 },
         { 1, 7, 104, kSteam, "AE 1.7.104", kAEFetchId, kAEProcessId, { 0x7E, 0x1ED33437ACCB6088 }, { 0xA6, 0x3BA2D36D1EEECF54 }, 0xA1 },
     };

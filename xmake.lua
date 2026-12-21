@@ -1,7 +1,7 @@
 set_xmakever('3.0.1')
 
 set_project('KeyboardBufferCrashFix')
-local release_version = '1.2.2'
+local release_version = '1.2.3'
 local release_major, release_minor, release_patch = release_version:match('^(%d+)%.(%d+)%.(%d+)$')
 set_version(release_version)
 set_license('GPL-3.0-or-later')
@@ -32,7 +32,7 @@ target('fetchtest')
     add_defines('NOMINMAX', 'WIN32_LEAN_AND_MEAN')
 
 if have_commonlib then
-    -- Skyrim SE 1.5.97, AE 1.6.1170, GOG AE 1.6.1179 and AE 1.7.104, one DLL (SE and AE IDs). Configure with:
+    -- Skyrim SE 1.5.97, AE 1.6.1170, GOG AE 1.6.659 (experimental), GOG AE 1.6.1179 and AE 1.7.104, one DLL (SE and AE IDs). Configure with:
     --   xmake f -y -p windows -a x64 -m release --vs=2022 --skyrim_se=y --skyrim_ae=y --skyrim_vr=n
     target('KeyboardBufferCrashFix')
         add_deps('commonlibsse-ng')
